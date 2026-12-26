@@ -1,66 +1,39 @@
-# Akesis — Personal OS
+# Akesis
 
-A cross-platform personal tracker built with **Flutter** and **Supabase**. The goal is to log habits, goals, tasks, and daily metrics in one place, then (later) analyze how they affect each other.
+A Flutter daily planner with a calendar, tasks, recurring daily habits, long-term goals, journal entries, measurements and one mood check-in per day.
 
-> **Status: in active development.** See the checklist below for what works today and what is planned.
+## Try the web build
 
-## Tech Stack
+With Node.js installed, run `node preview.cjs` from this directory and open http://127.0.0.1:51843. If the prebuilt build/web folder is absent, build first. For hosting, serve the contents of build/web from the site root over HTTPS.
 
-| Layer | Technology |
-|---|---|
-| Client | Flutter / Dart (Android, iOS, Web, Desktop targets) |
-| Backend | Supabase (PostgreSQL, Auth, Row Level Security) |
-| Planned | Python analytics pipeline, LLM-powered summaries |
+Choose **Add sample entries** for a guided starting point. Remove the examples from the overview when finished. Saving a sample through its editor keeps it as your own entry. On wide screens each mark beside the date opens a day. Hover to see the date and entry count. Use the calendar for longer jumps. Click a habit square to toggle a day or the name to edit. Deleting a habit deletes its history. Goals span all dates.
 
-## Current Status
+## Build from source
 
-
-
-- [ ] Project scaffold and Supabase connection
-- [ ] User authentication
-- [ ] Database schema designed (tables: ___ )
-- [ ] Row Level Security policies
-- [ ] Habits
-- [ ] Tasks
-- [ ] Goals
-- [ ] Journal
-- [ ] Metrics
-
-### Roadmap (not started)
-
-- Analytics: correlations across sleep, study, fitness, and mood
-- AI layer: weekly summaries and natural-language logging
-
-## The Idea
+Tested with Flutter 3.50.4 and Dart 3.14.4 on Windows. Use an external Flutter installation. Old SDK copies in the upstream repository are unrelated to the app. On Windows enable Git long paths for checkout or use a sparse checkout of the application folders.
 
 ```
-TRACK → STORE → ANALYZE → UNDERSTAND → ADAPT
-```
-
-Most trackers are checkbox apps. This project aims to surface non-obvious relationships between life dimensions (for example sleep and energy, or study time and mood) over longer periods.
-
-## Screenshots
-
-
-## Getting Started
-
-```bash
-git clone https://github.com/KulkarniSukrut/Akesis.git
-cd Akesis
 flutter pub get
-flutter run
+flutter test
+dart analyze lib test
+flutter build web --release --no-web-resources-cdn
 ```
 
-Create a Supabase project and add your project URL and anon key where the app expects them (describe the exact file or `--dart-define` here).
 
-## Project Structure
+## Accounts and data
 
-```
-lib/        Flutter app source
-test/       Tests
-android/ ios/ web/ windows/ linux/ macos/   Platform runners
-```
+Sign in or create an account with email confirmation. The app uses the connected Akesis Supabase project by default. Only the publishable client key is bundled. Row-level security restricts planner reads and writes to the owner. Each save checks the previous revision. If a second session has edited the planner, refresh from cloud before retrying the change.
 
-## Author
+On the original project the first load adapts active goals and habits, completed habit logs, tasks, journal entries, logged metrics and daily check-ins. The first save stores a separate planner snapshot. The source tables remain unchanged. Goals use their progress percentage, all habits are tracked daily, urgent tasks become high priority, mood is scaled from ten to five and undated tasks use creation dates. Detailed objective records and scheduling rules remain in the original tables.
 
-Sukrut Kulkarni — [GitHub](https://github.com/KulkarniSukrut) · [LinkedIn](https://www.linkedin.com/in/sukrutkulkarni06)
+Choose Continue on this device for a separate guest planner. Local entries stay in the browser profile or app storage. They are unencrypted, have no automatic backup and are cleared when you clear site or app data.
+
+To host a separate backend, run planners.sql once on the new Supabase project and configure email confirmation. Set --dart-define=SUPABASE_URL=... and --dart-define=SUPABASE_ANON_KEY=... together when building. Use the public publishable key only.
+
+## Insights
+
+The chart shows 7, 28 or 90 days ending at the selected date. Select a bar to open a day. The comparison uses equal-length preceding periods. Each recorded day has equal weight. Numeric metrics accept a number followed by an optional unit. Names and units must match. Pearson correlation uses at least five paired days and requires both measures to vary. Sample entries are excluded. Associations are descriptive and do not establish causation.
+
+## Native packages
+
+The Akesis builds workflow produces separate artifacts per platform on master. Android uses a development signing key for testing. iOS is unsigned and requires a signing identity for physical devices. macOS is not notarized. Desktop bundles must be kept intact. Store publication requires the owner's signing credentials. The bundled DM Sans and DM Serif Display fonts use the licenses in assets.

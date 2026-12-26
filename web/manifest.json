@@ -1,11 +1,11 @@
 {
-    "name": "askesis",
-    "short_name": "askesis",
+    "name": "Akesis",
+    "short_name": "Akesis",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#26564b",
+    "theme_color": "#26564b",
+    "description": "Daily planner and journal",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

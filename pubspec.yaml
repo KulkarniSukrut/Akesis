@@ -81,3 +81,15 @@ flutter:
   #       - asset: assets/fonts/JetBrainsMono-Regular.ttf
   #       - asset: assets/fonts/JetBrainsMono-Medium.ttf
   #         weight: 500
+  assets:
+    - assets/range.png
+    - assets/mobile.png
+    - assets/dmsans-OFL.txt
+    - assets/dmserifdisplay-OFL.txt
+  fonts:
+    - family: Display
+      fonts:
+        - asset: assets/dmserifdisplay-DMSerifDisplay-Regular.ttf
+    - family: Sans
+      fonts:
+        - asset: assets/dmsans-DMSans.ttf

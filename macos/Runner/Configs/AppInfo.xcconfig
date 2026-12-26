@@ -8,7 +8,8 @@
 PRODUCT_NAME = askesis
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.example.askesis
+PRODUCT_BUNDLE_IDENTIFIER = io.github.kulkarnisukrut.akesis
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 com.example. All rights reserved.
+

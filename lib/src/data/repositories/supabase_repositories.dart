@@ -8,7 +8,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/models/models.dart';
 import '../../domain/repositories/repositories.dart';
-import '../supabase/supabase.dart';
 
 /// Base Supabase Repository with common CRUD operations
 abstract class SupabaseRepository<T> implements BaseRepository<T> {
@@ -299,7 +298,7 @@ class SupabaseHabitRepository extends SupabaseRepository<Habit> implements Habit
         .stream(primaryKey: ['id'])
         .eq('user_id', userId)
         .eq('is_archived', false)
-        .map((data) => data.map((e) => fromJson(e as Map<String, dynamic>)).toList());
+        .map((data) => data.map((e) => fromJson(e)).toList());
   }
 
   Future<int> _calculateStreak(String habitId) async {
@@ -426,7 +425,7 @@ class SupabaseTaskRepository extends SupabaseRepository<Task> implements TaskRep
         .from(tableName)
         .stream(primaryKey: ['id'])
         .eq('user_id', userId)
-        .map((data) => data.map((e) => fromJson(e as Map<String, dynamic>)).toList());
+        .map((data) => data.map((e) => fromJson(e)).toList());
   }
 }
 
@@ -470,7 +469,7 @@ class SupabaseMetricRepository extends SupabaseRepository<Metric> implements Met
         .stream(primaryKey: ['id'])
         .eq('user_id', userId)
         .eq('is_archived', false)
-        .map((data) => data.map((e) => fromJson(e as Map<String, dynamic>)).toList());
+        .map((data) => data.map((e) => fromJson(e)).toList());
   }
 }
 
@@ -584,7 +583,7 @@ class SupabaseJournalRepository extends SupabaseRepository<JournalEntry>
         .from(tableName)
         .stream(primaryKey: ['id'])
         .eq('user_id', userId)
-        .map((data) => data.map((e) => fromJson(e as Map<String, dynamic>)).toList());
+        .map((data) => data.map((e) => fromJson(e)).toList());
   }
 }
 
@@ -642,7 +641,7 @@ class SupabaseActivityRepository implements ActivityRepository {
         .from('activities')
         .stream(primaryKey: ['id'])
         .eq('user_id', userId)
-        .map((data) => data.map((e) => ActivityEvent.fromJson(e as Map<String, dynamic>)).take(limit).toList());
+        .map((data) => data.map((e) => ActivityEvent.fromJson(e)).take(limit).toList());
   }
 }
 
@@ -688,7 +687,7 @@ class SupabaseMetricLogRepository implements MetricLogRepository {
         .from('metric_logs')
         .stream(primaryKey: ['id'])
         .eq('metric_id', metricId)
-        .map((data) => data.map((e) => MetricLog.fromJson(e as Map<String, dynamic>)).toList());
+        .map((data) => data.map((e) => MetricLog.fromJson(e)).toList());
   }
 }
 
@@ -750,6 +749,6 @@ class SupabaseHabitLogRepository implements HabitLogRepository {
         .from('habit_logs')
         .stream(primaryKey: ['id'])
         .eq('habit_id', habitId)
-        .map((data) => data.map((e) => HabitLog.fromJson(e as Map<String, dynamic>)).toList());
+        .map((data) => data.map((e) => HabitLog.fromJson(e)).toList());
   }
 }

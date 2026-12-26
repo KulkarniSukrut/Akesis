@@ -1,0 +1,84 @@
+name: Akesis builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: apk
+            os: ubuntu-latest
+            artifact: build/app/outputs/flutter-apk/app-release.apk
+          - target: windows
+            os: windows-latest
+            artifact: build/windows/x64/runner/Release/
+          - target: linux
+            os: ubuntu-latest
+            artifact: linux.tar.gz
+          - target: macos
+            os: macos-latest
+            artifact: macos.zip
+          - target: ios
+            os: macos-latest
+            artifact: ios-unsigned.zip
+          - target: web
+            os: ubuntu-latest
+            artifact: build/web/
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            lib
+            test
+            assets
+            android
+            ios
+            linux
+            macos
+            windows
+            web
+      - if: matrix.target == 'apk'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - if: matrix.target == 'web'
+        run: |
+          dart analyze lib test
+          flutter test
+          flutter build web --release --no-web-resources-cdn
+      - if: matrix.target == 'ios'
+        run: |
+          flutter build ios --no-codesign --release
+          ditto -c -k --keepParent build/ios/iphoneos/Runner.app ios-unsigned.zip
+      - if: matrix.target == 'macos'
+        run: |
+          flutter build macos --release
+          ditto -c -k --keepParent build/macos/Build/Products/Release/*.app macos.zip
+      - if: matrix.target == 'linux'
+        run: |
+          flutter build linux --release
+          tar czf linux.tar.gz -C build/linux/x64/release bundle
+      - if: matrix.target == 'windows' || matrix.target == 'apk'
+        run: flutter build ${{ matrix.target }} --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Akesis-${{ matrix.target }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
