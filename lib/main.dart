@@ -1,20 +1,21 @@
 import 'dart:convert';
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'session_store.dart';
+import 'palette.dart';
+import 'planner_store.dart';
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'cloud.dart';
 import 'backend.dart';
 import 'trends.dart';
 
-const ink = Color(0xff182e29),
-    paper = Color(0xfffbfaf6),
-    muted = Color(0xff646c63),
-    rust = Color(0xffb6401b),
-    line = Color(0xffe1e2d9),
-    green = Color(0xff26564b);
 const names = [
   'Overview',
   'Tasks',
@@ -45,7 +46,17 @@ Future<void> main() async {
         defaultValue: clientKey,
       );
   if (url.isNotEmpty && token.isNotEmpty) {
-    await Supabase.initialize(url: url, publishableKey: token);
+    await Supabase.initialize(
+      url: url,
+      publishableKey: token,
+      authOptions: FlutterAuthClientOptions(
+        localStorage: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+            ? AndroidSessions(
+                'sb-${Uri.parse(url).host.split('.').first}-auth-token',
+              )
+            : null,
+      ),
+    );
   }
   runApp(const AskesisApp(cloud: url != '' && token != ''));
 }
@@ -57,19 +68,7 @@ class AskesisApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Akesis',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      fontFamily: 'Sans',
-      scaffoldBackgroundColor: paper,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: green,
-        primary: green,
-        surface: paper,
-      ),
-      dividerColor: line,
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
-      ),
-    ),
+    theme: nightTheme(),
     home: cloud
         ? CloudGate(
             builder: (id, exit) =>
@@ -80,10 +79,17 @@ class AskesisApp extends StatelessWidget {
 }
 
 class Desk extends StatefulWidget {
+  final PlannerStore? store;
   final String? user;
   final int initial;
   final VoidCallback? exitGuest;
-  const Desk({super.key, this.user, this.exitGuest, this.initial = 0});
+  const Desk({
+    super.key,
+    this.user,
+    this.store,
+    this.exitGuest,
+    this.initial = 0,
+  });
   @override
   State<Desk> createState() => _DeskState();
 }
@@ -96,8 +102,19 @@ class _DeskState extends State<Desk> {
   bool loading = true, saving = false, failed = false;
   int revision = 0;
   final scroll = ScrollController();
+  late final PlannerStore store =
+      widget.store ??
+      (widget.user == null
+          ? GuestStore()
+          : CloudStore(Supabase.instance.client, widget.user!));
+  bool editing = false, reading = false, offline = false, active = true;
+  int epoch = 0;
+  Timer? poll;
+  AppLifecycleListener? listener;
   @override
   void dispose() {
+    poll?.cancel();
+    listener?.dispose();
     scroll.dispose();
     super.dispose();
   }
@@ -105,83 +122,95 @@ class _DeskState extends State<Desk> {
   @override
   void initState() {
     super.initState();
-    load();
+    unawaited(load());
+    if (widget.user != null) {
+      poll = Timer.periodic(const Duration(seconds: 10), (_) => pull());
+      listener = AppLifecycleListener(
+        onResume: () {
+          active = true;
+          unawaited(pull());
+        },
+        onHide: () => active = false,
+      );
+    }
   }
 
   Future<void> load() async {
     try {
-      final id = widget.user;
-      if (id == null) {
-        final raw = (await SharedPreferences.getInstance()).getString(
-          'akesis.v1',
-        );
-        if (raw != null) {
-          items = (jsonDecode(raw) as List).cast<Item>();
-        }
-      } else {
-        final row = await Supabase.instance.client
-            .from('planners')
-            .select()
-            .eq('owner', id)
-            .maybeSingle();
-        if (row != null) {
-          revision = row['revision'];
-          items = (row['entries'] as List).cast<Item>();
-        } else {
-          revision = 0;
-          items = await previousEntries(Supabase.instance.client, id);
-        }
-      }
-      if (mounted) setState(() => loading = false);
+      final result = await store.read(null);
+      if (!mounted) return;
+      setState(() {
+        items = result!.rows;
+        revision = result.version;
+        loading = false;
+        failed = false;
+      });
     } catch (_) {
       if (mounted) setState(() => failed = true);
     }
   }
 
+  Future<void> pull() async {
+    if (!mounted ||
+        loading ||
+        reading ||
+        saving ||
+        editing ||
+        !active ||
+        widget.user == null)
+      return;
+    reading = true;
+    final seen = epoch;
+    try {
+      final next = await store.read(revision);
+      if (!mounted || seen != epoch || editing || saving) return;
+      if (next != null || offline)
+        setState(() {
+          if (next != null && next.version > revision) {
+            items = next.rows;
+            revision = next.version;
+          }
+          offline = false;
+        });
+    } catch (_) {
+      if (mounted && seen == epoch) setState(() => offline = true);
+    } finally {
+      reading = false;
+    }
+  }
+
   Future<void> change(VoidCallback action) async {
     if (saving || !mounted) return;
+    epoch++;
     final before = jsonEncode(items);
     setState(() {
       action();
       saving = true;
     });
     try {
-      final id = widget.user;
-      if (id == null) {
-        if (!await (await SharedPreferences.getInstance()).setString(
-          'akesis.v1',
-          jsonEncode(items),
-        )) {
-          throw Exception();
-        }
-      } else {
-        final table = Supabase.instance.client.from('planners');
-        final values = {'entries': items, 'revision': revision + 1};
-        if (revision == 0) {
-          await table.insert({...values, 'owner': id});
-        } else {
-          await table
-              .update(values)
-              .eq('owner', id)
-              .eq('revision', revision)
-              .select()
-              .single();
-        }
-        revision++;
-      }
+      final updated = await store.save(revision, items);
+      if (mounted)
+        setState(() {
+          revision = updated;
+          offline = false;
+        });
     } catch (_) {
-      items = (jsonDecode(before) as List).cast<Item>();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Change reverted. Check your connection or reload to get newer changes.',
-            ),
+      if (!mounted) return;
+      setState(() {
+        items = (jsonDecode(before) as List).cast<Item>();
+        offline = widget.user != null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Change not saved. Check the latest version before retrying.',
           ),
-        );
-      }
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => saving = false);
     }
-    if (mounted) setState(() => saving = false);
+    if (offline && !editing) await pull();
   }
 
   void go(int p) {
@@ -236,6 +265,17 @@ class _DeskState extends State<Desk> {
     }
   });
   Future<void> edit(int p, [Item? old]) async {
+    if (saving || editing || loading) return;
+    editing = true;
+    try {
+      await showEditor(p, old);
+    } finally {
+      editing = false;
+      if (mounted && offline) unawaited(pull());
+    }
+  }
+
+  Future<void> showEditor(int p, [Item? old]) async {
     if (saving) return;
     if (p == 6) old = rows(6).firstOrNull;
     final e = old == null
@@ -464,12 +504,12 @@ class _DeskState extends State<Desk> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 15),
           decoration: BoxDecoration(
-            color: rust,
+            color: green,
             borderRadius: BorderRadius.circular(22),
           ),
           child: const Text(
             '+  Add',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            style: TextStyle(color: paper, fontWeight: FontWeight.bold),
           ),
         ),
       ),
@@ -543,7 +583,7 @@ class _DeskState extends State<Desk> {
                                         ? rust
                                         : n > 0
                                         ? green
-                                        : const Color(0xffc4cac0),
+                                        : const Color(0xff586273),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                 ),
@@ -574,14 +614,12 @@ class _DeskState extends State<Desk> {
       alignment: Alignment.centerLeft,
       padding: EdgeInsets.symmetric(horizontal: tiny ? 18 : 42),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        color: const Color(0xfff5f1e5),
+        borderRadius: BorderRadius.circular(26),
+        color: panelColor,
         image: DecorationImage(
           image: AssetImage(tiny ? 'assets/mobile.png' : 'assets/range.png'),
           fit: BoxFit.fill,
-          colorFilter: tiny
-              ? const ColorFilter.mode(Color(0x33fffdf4), BlendMode.srcOver)
-              : null,
+          colorFilter: dusk,
         ),
       ),
       child: Column(
@@ -679,9 +717,9 @@ class _DeskState extends State<Desk> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: panelColor,
         border: Border.all(color: line),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: block,
     );
@@ -751,7 +789,7 @@ class _DeskState extends State<Desk> {
                                   color: active
                                       ? green
                                       : enabled
-                                      ? const Color(0xffedf0e9)
+                                      ? line
                                       : paper,
                                   border: i == 0
                                       ? Border.all(color: rust)
@@ -761,7 +799,7 @@ class _DeskState extends State<Desk> {
                                     ? Icon(
                                         Icons.check,
                                         size: size * .48,
-                                        color: Colors.white,
+                                        color: paper,
                                       )
                                     : null,
                               ),
@@ -854,8 +892,9 @@ class _DeskState extends State<Desk> {
                   children: [
                     if (widget.user != null)
                       TextButton(
-                        onPressed: () =>
-                            Supabase.instance.client.auth.signOut(),
+                        onPressed: () => Supabase.instance.client.auth.signOut(
+                          scope: SignOutScope.local,
+                        ),
                         child: const Text('Sign out'),
                       ),
                     TextButton(
@@ -888,6 +927,33 @@ class _DeskState extends State<Desk> {
                 children: [
                   SizedBox(height: 74, child: navigation(width < 1040)),
                   const Divider(height: 1, color: line),
+                  if (widget.user != null)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: saving ? null : () => pull(),
+                        icon: Icon(
+                          offline
+                              ? Icons.cloud_off_outlined
+                              : saving
+                              ? Icons.sync
+                              : Icons.cloud_done_outlined,
+                          size: 16,
+                          color: offline ? rust : green,
+                        ),
+                        label: Text(
+                          offline
+                              ? "Sync paused · Retry"
+                              : saving
+                              ? "Saving…"
+                              : "Cloud · v$revision",
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: offline ? rust : muted,
+                          ),
+                        ),
+                      ),
+                    ),
                   Expanded(
                     child: AbsorbPointer(
                       absorbing: saving,
@@ -972,13 +1038,7 @@ class _DeskState extends State<Desk> {
                                 : Wrap(
                                     children: [
                                       TextButton.icon(
-                                        onPressed: () {
-                                          setState(() {
-                                            loading = true;
-                                            failed = false;
-                                          });
-                                          load();
-                                        },
+                                        onPressed: () => pull(),
                                         icon: const Icon(Icons.sync),
                                         label: const Text('Refresh from cloud'),
                                       ),
@@ -987,7 +1047,7 @@ class _DeskState extends State<Desk> {
                                             .instance
                                             .client
                                             .auth
-                                            .signOut(),
+                                            .signOut(scope: SignOutScope.local),
                                         child: const Text('Sign out'),
                                       ),
                                     ],

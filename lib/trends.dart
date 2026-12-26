@@ -137,7 +137,7 @@ class Insights extends StatefulWidget {
 class _InsightsState extends State<Insights> {
   int days = 28;
   String x = 'Habits (%)', y = 'Mood (1–5)';
-  static const pine = Color(0xff26564b), orange = Color(0xffb6401b);
+  static const pine = Color(0xff89e5cb), orange = Color(0xffffad83);
   String fmt(double? v) => v == null ? '—' : v.toStringAsFixed(1);
   Widget title(String s) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 14),
@@ -206,7 +206,7 @@ class _InsightsState extends State<Insights> {
           height: 165,
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
           decoration: BoxDecoration(
-            color: const Color(0xffeef0e8),
+            color: const Color(0xff191e27),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -230,7 +230,7 @@ class _InsightsState extends State<Insights> {
                                 right: 0,
                                 height: 1,
                                 child: const ColoredBox(
-                                  color: Color(0xffb5bfb3),
+                                  color: Color(0xff566174),
                                 ),
                               ),
                               Positioned(
@@ -251,7 +251,7 @@ class _InsightsState extends State<Insights> {
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(4),
                                       color: value == null
-                                          ? const Color(0xffb5bfb3)
+                                          ? const Color(0xff566174)
                                           : value < 0
                                           ? orange
                                           : pine,

@@ -1,0 +1,70 @@
+name: Browser and Android sync
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['qa/**', 'integration_test/**', '.github/workflows/sync.yml','lib/planner_store.dart']
+permissions:
+  contents: read
+jobs:
+  roundtrip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            android
+            web
+            assets
+            lib
+            test
+            qa
+            integration_test
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          cache: true
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Isolated database and mailbox
+        run: |
+          supabase init --help
+          supabase init
+          sed -i '/^\[auth.email\]/,/^\[/{s/^enable_confirmations = false/enable_confirmations = true/;}' supabase/config.toml
+          supabase start --help
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >/dev/null
+          supabase status --help
+          TEST_KEY=$(supabase status -o json | jq -er '.ANON_KEY // .PUBLISHABLE_KEY')
+          echo "::add-mask::$TEST_KEY"
+          echo "TEST_KEY=$TEST_KEY" >> "$GITHUB_ENV"
+          psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -v ON_ERROR_STOP=1 -f planners.sql -c "notify pgrst, 'reload schema';"
+      - name: Signup and email verification
+        run: python3 qa/signup.py
+      - name: Create task in Chrome
+        run: |
+          flutter pub get
+          flutter test --platform chrome qa/browser_test.dart --dart-define=SUPABASE_ANON_KEY=$TEST_KEY --dart-define=PHASE=before
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Sign in and update task in Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb reverse tcp:54321 tcp:54321
+            flutter test integration_test/android_sync_test.dart -d emulator-5554 --dart-define=SUPABASE_URL=http://127.0.0.1:54321 --dart-define=SUPABASE_ANON_KEY=$TEST_KEY
+      - name: Read Android change in Chrome and reject stale write
+        run: flutter test --platform chrome qa/browser_test.dart --dart-define=SUPABASE_ANON_KEY=$TEST_KEY --dart-define=PHASE=after

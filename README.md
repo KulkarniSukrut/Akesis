@@ -1,5 +1,8 @@
 # Akesis
 
+[Open the web app](https://kulkarnisukrut.github.io/Akesis/) · [Download the latest signed Android release](https://github.com/KulkarniSukrut/Akesis/releases/latest) · [Build status](https://github.com/KulkarniSukrut/Akesis/actions)
+
+
 A Flutter daily planner with a calendar, tasks, recurring daily habits, long-term goals, journal entries, measurements and one mood check-in per day.
 
 ## Try the web build
@@ -22,7 +25,7 @@ flutter build web --release --no-web-resources-cdn
 
 ## Accounts and data
 
-Sign in or create an account with email confirmation. The app uses the connected Akesis Supabase project by default. Only the publishable client key is bundled. Row-level security restricts planner reads and writes to the owner. Each save checks the previous revision. If a second session has edited the planner, refresh from cloud before retrying the change.
+Sign in or create an account with email confirmation. The app uses the connected Akesis Supabase project by default. Only the publishable client key is bundled. Row-level security restricts planner reads and writes to the owner. Each save checks the previous revision. Active cloud planners refresh every ten seconds and on returning to the app. Edits pause incoming refreshes. A conflicting save is rejected and the app requests the latest version before you retry. Guest data stays on one device.
 
 On the original project the first load adapts active goals and habits, completed habit logs, tasks, journal entries, logged metrics and daily check-ins. The first save stores a separate planner snapshot. The source tables remain unchanged. Goals use their progress percentage, all habits are tracked daily, urgent tasks become high priority, mood is scaled from ten to five and undated tasks use creation dates. Detailed objective records and scheduling rules remain in the original tables.
 
@@ -43,3 +46,9 @@ The Akesis builds workflow produces separate artifacts per platform on master. A
 The live planner is hosted at https://kulkarnisukrut.github.io/Akesis/ and runs the Supabase client directly in the browser. Use your Akesis email and password. Guest data is specific to the current origin and never uploaded automatically. The Pages workflow tests and publishes web changes from master.
 
 Android updates must use the same release key and a higher version code. Run ./android/release.ps1 on the signing PC with Flutter and Android SDK installed. It expects a private PKCS12 keystore with the akesis alias and a Windows DPAPI-protected password under the current local app data directory. Never commit those files. The release certificate SHA-256 fingerprint is 35:E2:F9:BE:7F:1B:D6:7A:79:1F:5C:A4:10:C2:49:23:6B:1A:82:F9:2B:3F:56:3F:CB:2F:7E:59:8C:7E:E3:CB.
+
+## Authentication and testing
+
+Use the app account created under Supabase Authentication. Dashboard credentials are separate. For confirmation and password reset, set the Supabase site URL to the hosted URL above. Open reset links in the browser where you requested them. Public email delivery needs a verified custom SMTP sender. A successful auth request does not guarantee receipt. Android sessions use system-backed storage. Web sessions use the browser profile.
+
+The Browser and Android sync workflow uses a disposable local Supabase instance and Mailpit, with synthetic credentials that are only valid on that runner. It checks email confirmation, a write in Chrome, sign-in and completion on Android, and a fresh read and stale-write rejection in Chrome. Never point those tests at production.
