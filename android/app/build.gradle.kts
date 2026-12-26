@@ -29,12 +29,21 @@ android {
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    // CI builds a portable unsigned APK. Only local release builds use the
+    // private signing identity, supplied explicitly by the owner.
+    val signingPath = System.getenv("AKESIS_KEYSTORE")
+    if (!signingPath.isNullOrBlank()) {
+        val signingPassword = requireNotNull(System.getenv("AKESIS_SIGN_PASS")) {
+            "Set AKESIS_SIGN_PASS for the release keystore"
         }
+        val production = signingConfigs.create("production") {
+            storeFile = file(signingPath)
+            storeType = "PKCS12"
+            storePassword = signingPassword
+            keyAlias = "akesis"
+            keyPassword = signingPassword
+        }
+        buildTypes.getByName("release").signingConfig = production
     }
 }
 
@@ -47,4 +56,3 @@ kotlin {
 flutter {
     source = "../.."
 }
-
