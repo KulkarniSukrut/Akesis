@@ -32,12 +32,11 @@ jobs:
           cache: true
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
       - name: Isolated database and mailbox
         run: |
-          supabase init --help
-          supabase init
-          sed -i '/^\[auth.email\]/,/^\[/{s/^enable_confirmations = false/enable_confirmations = true/;}' supabase/config.toml
+          mkdir -p supabase
+          printf 'project_id = "akesis-ci"\n[auth.email]\nenable_confirmations = true\n' > supabase/config.toml
           supabase start --help
           supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor >/dev/null
           supabase status --help

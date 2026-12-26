@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [master]
-    paths-ignore: ['.github/workflows/pages.yml', '**.md']
+    paths-ignore: ['.github/workflows/pages.yml', '**.md', '.github/workflows/sync.yml', 'qa/**', 'integration_test/**', 'test/**']
 permissions:
   contents: read
 jobs:
