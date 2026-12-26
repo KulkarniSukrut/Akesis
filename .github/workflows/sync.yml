@@ -49,7 +49,8 @@ jobs:
       - name: Create task in Chrome
         run: |
           flutter pub get
-          flutter test --platform chrome qa/browser_test.dart --dart-define=SUPABASE_ANON_KEY=$TEST_KEY --dart-define=PHASE=before
+          cp qa/browser_test.dart test/browser_ci_test.dart
+          flutter test --platform chrome test/browser_ci_test.dart --dart-define=SUPABASE_ANON_KEY=$TEST_KEY --dart-define=PHASE=before
       - name: Enable emulator acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -66,4 +67,4 @@ jobs:
             adb reverse tcp:54321 tcp:54321
             flutter test integration_test/android_sync_test.dart -d emulator-5554 --dart-define=SUPABASE_URL=http://127.0.0.1:54321 --dart-define=SUPABASE_ANON_KEY=$TEST_KEY
       - name: Read Android change in Chrome and reject stale write
-        run: flutter test --platform chrome qa/browser_test.dart --dart-define=SUPABASE_ANON_KEY=$TEST_KEY --dart-define=PHASE=after
+        run: flutter test --platform chrome test/browser_ci_test.dart --dart-define=SUPABASE_ANON_KEY=$TEST_KEY --dart-define=PHASE=after
