@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [master]
+    paths-ignore: ['.github/workflows/pages.yml', '**.md']
 permissions:
   contents: read
 jobs:
@@ -82,3 +83,4 @@ jobs:
           name: Akesis-${{ matrix.target }}
           path: ${{ matrix.artifact }}
           if-no-files-found: error
+
